@@ -1,0 +1,739 @@
+﻿<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Battle City: Frost vs Inferno</title>
+    <style>
+        :root {
+            --frost-color: #00f0ff;
+            --frost-glow: rgba(0, 240, 255, 0.5);
+            --inferno-color: #ff5f00;
+            --inferno-glow: rgba(255, 95, 0, 0.5);
+            --bg-color: #080808;
+            --block-color: #a0a0a0;
+            --block-glow: rgba(160, 160, 160, 0.3);
+            --hud-bg: rgba(0, 0, 0, 0.8);
+            --font-family: 'Courier New', Courier, monospace;
+        }
+
+
+        * {
+            box-sizing: border-box;
+            touch-action: manipulation;
+        }
+
+
+        body {
+            margin: 0;
+            padding: 0;
+            background-color: #000;
+            color: #fff;
+            font-family: var(--font-family);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            overflow: hidden;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+
+        #game-container {
+            position: relative;
+            width: 100%;
+            max-width: 960px;
+            height: 100%;
+            max-height: 600px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            box-shadow: 0 0 20px rgba(0, 240, 255, 0.2), 0 0 20px rgba(255, 95, 0, 0.2);
+        }
+
+
+        canvas {
+            width: 100%;
+            height: 100%;
+            background-color: var(--bg-color);
+        }
+
+
+        #hud {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 60px;
+            background-color: var(--hud-bg);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 0 20px;
+            z-index: 10;
+            border-bottom: 2px solid #222;
+        }
+
+
+        #score-frost {
+            color: var(--frost-color);
+            font-weight: bold;
+            text-shadow: 0 0 10px var(--frost-glow);
+        }
+
+
+        #score-inferno {
+            color: var(--inferno-color);
+            font-weight: bold;
+            text-shadow: 0 0 10px var(--inferno-glow);
+        }
+
+
+        #title {
+            color: #fff;
+            text-shadow: 0 0 10px #fff;
+            font-size: 1.2rem;
+        }
+
+
+        #overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.9);
+            display: none;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 20;
+        }
+
+
+        #message {
+            font-size: 2rem;
+            margin-bottom: 30px;
+            text-align: center;
+        }
+
+
+        #overlay.victory #message {
+            color: var(--frost-color);
+            text-shadow: 0 0 20px var(--frost-glow);
+        }
+
+
+        #overlay.defeat #message {
+            color: var(--inferno-color);
+            text-shadow: 0 0 20px var(--inferno-glow);
+        }
+
+
+        #reset-button {
+            background-color: transparent;
+            border: 2px solid #fff;
+            color: #fff;
+            font-family: var(--font-family);
+            font-size: 1.5rem;
+            padding: 10px 30px;
+            cursor: pointer;
+        }
+
+
+        #mobile-controls {
+            position: absolute;
+            bottom: 20px;
+            left: 20px;
+            right: 20px;
+            display: flex;
+            justify-content: space-between;
+            pointer-events: none;
+            z-index: 10;
+        }
+
+
+        .btn-ctrl {
+            width: 55px;
+            height: 55px;
+            background-color: rgba(255, 255, 255, 0.2);
+            border: 2px solid #fff;
+            border-radius: 50%;
+            color: #fff;
+            font-size: 1.3rem;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            pointer-events: auto;
+        }
+
+
+        .btn-ctrl:active {
+            background-color: rgba(255, 255, 255, 0.5);
+        }
+
+
+        #joystick {
+            position: relative;
+            width: 130px;
+            height: 130px;
+        }
+
+
+        #joystick .up { position: absolute; top: 0; left: 37px; }
+        #joystick .down { position: absolute; bottom: 0; left: 37px; }
+        #joystick .left { position: absolute; left: 0; top: 37px; }
+        #joystick .right { position: absolute; right: 0; top: 37px; }
+
+
+        #fire-button {
+            width: 70px;
+            height: 70px;
+            border-radius: 50%;
+            background-color: rgba(255, 0, 0, 0.3);
+            border: 2px solid var(--inferno-color);
+            color: var(--inferno-color);
+            font-weight: bold;
+            align-self: flex-end;
+        }
+
+
+        #fire-button:active {
+            background-color: rgba(255, 0, 0, 0.6);
+        }
+
+
+        @media (max-width: 960px) {
+            #title { display: none; }
+        }
+    </style>
+</head>
+<body>
+    <div id="game-container">
+        <canvas id="game"></canvas>
+        <div id="hud">
+            <div id="score-frost">FROST: <span id="frost-points">0</span></div>
+            <div id="title">Battle City</div>
+            <div id="score-inferno">INFERNO: <span id="inferno-points">0</span></div>
+        </div>
+        <div id="overlay">
+            <div id="message"></div>
+            <button id="reset-button">REINICIAR</button>
+        </div>
+        <div id="mobile-controls">
+            <div id="joystick">
+                <div class="btn-ctrl up" id="btn-up">▲</div>
+                <div class="btn-ctrl left" id="btn-left">◀</div>
+                <div class="btn-ctrl down" id="btn-down">▼</div>
+                <div class="btn-ctrl right" id="btn-right">▶</div>
+            </div>
+            <div id="fire-button" class="btn-ctrl">FIRE</div>
+        </div>
+    </div>
+
+
+    <script>
+        const TILE = 30;
+        const COLS = 32;
+        const ROWS = 20;
+        const WIDTH = TILE * COLS;
+        const HEIGHT = TILE * ROWS;
+
+
+        const canvas = document.getElementById('game');
+        const ctx = canvas.getContext('2d');
+        const frostPointsElement = document.getElementById('frost-points');
+        const infernoPointsElement = document.getElementById('inferno-points');
+        const overlay = document.getElementById('overlay');
+        const messageElement = document.getElementById('message');
+        const resetButton = document.getElementById('reset-button');
+
+
+        canvas.width = WIDTH;
+        canvas.height = HEIGHT;
+
+
+        let gameState = 'playing';
+        let score = { frost: 0, inferno: 0 };
+        let tanks = [];
+        let bullets = [];
+        let particles = [];
+        let playerTank;
+        let map;
+        let lastTime = 0;
+        let deltaTime = 0;
+
+
+        // Controle de estados do jogador
+        const playerInput = {
+            up: false,
+            down: false,
+            left: false,
+            right: false,
+            fire: false
+        };
+
+
+        const MAP_TEMPLATE = [
+            "................................",
+            "...###..............###.........",
+            "...#.#......##......#.#.........",
+            "...###......##......###.........",
+            ".......##..........##...........",
+            "..###..##..........##..###......",
+            "..#.#....................#.#....",
+            "..###...####....####....###.....",
+            "..........#........#............",
+            "....####..#...##...#..####......",
+            "....#.....#...##...#.....#......",
+            "....#.....####..####.....#......",
+            "..........#........#............",
+            "....###...#........#...###......",
+            "....#.#...####..####...#.#......",
+            "....###................###......",
+            "........####....####............",
+            "........#........#..............",
+            "..###...#..##....#...###........",
+            "..#.#...#..##....#...###........"
+        ];
+
+
+        class Block {
+            constructor(row, col) {
+                this.row = row;
+                this.col = col;
+                this.hp = 3;
+            }
+
+
+            draw() {
+                const x = this.col * TILE;
+                const y = this.row * TILE;
+                ctx.fillStyle = '#a0a0a0';
+                ctx.fillRect(x + 2, y + 2, TILE - 4, TILE - 4);
+                ctx.strokeStyle = 'rgba(160, 160, 160, 0.3)';
+                ctx.lineWidth = 2;
+                ctx.strokeRect(x, y, TILE, TILE);
+            }
+        }
+
+
+        class Bullet {
+            constructor(tank, targetX, targetY) {
+                this.owner = tank;
+                this.team = tank.team;
+                this.x = tank.x + tank.w / 2;
+                this.y = tank.y + tank.h / 2;
+                this.angle = Math.atan2(targetY - this.y, targetX - this.x);
+                this.speed = 400;
+                this.destroyed = false;
+            }
+
+
+            update(dt) {
+                this.x += Math.cos(this.angle) * this.speed * dt;
+                this.y += Math.sin(this.angle) * this.speed * dt;
+
+
+                if (this.x < 0 || this.x > WIDTH || this.y < 0 || this.y > HEIGHT) {
+                    this.destroyed = true;
+                    return;
+                }
+
+
+                const col = Math.floor(this.x / TILE);
+                const row = Math.floor(this.y / TILE);
+                if (map[row] && map[row][col] instanceof Block) {
+                    map[row][col].hp--;
+                    createParticles(this.x, this.y, 10, '#ffffff');
+                    this.destroyed = true;
+                    return;
+                }
+
+
+                for (const tank of tanks) {
+                    if (tank !== this.owner && !tank.destroyed &&
+                        this.x > tank.x && this.x < tank.x + tank.w &&
+                        this.y > tank.y && this.y < tank.y + tank.h) {
+                        
+                        if (tank.team === this.team) continue;
+
+
+                        tank.hp--;
+                        createParticles(this.x, this.y, 10, tank.team === 'FROST' ? '#00f0ff' : '#ff5f00');
+                        this.destroyed = true;
+                        return;
+                    }
+                }
+            }
+
+
+            draw() {
+                ctx.fillStyle = '#fff';
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, 4, 0, Math.PI * 2);
+                ctx.fill();
+            }
+        }
+
+
+        class Tank {
+            constructor(team, isPlayer = false, startCol, startRow) {
+                this.team = team;
+                this.isPlayer = isPlayer;
+                this.maxHp = 3;
+                this.hp = 3;
+                this.w = TILE - 6;
+                this.h = TILE - 6;
+                this.x = startCol * TILE + 3;
+                this.y = startRow * TILE + 3;
+                this.dx = 0;
+                this.dy = 0;
+                this.lastDx = 0;
+                this.lastDy = -1;
+                this.speed = 100;
+                this.destroyed = false;
+                this.cooldown = 0;
+                this.aiTimer = 0;
+            }
+
+
+            update(dt) {
+                if (this.dx !== 0 || this.dy !== 0) {
+                    this.lastDx = this.dx;
+                    this.lastDy = this.dy;
+                }
+
+
+                this.x += this.dx * this.speed * dt;
+                this.y += this.dy * this.speed * dt;
+
+
+                this.x = Math.max(3, Math.min(WIDTH - this.w - 3, this.x));
+                this.y = Math.max(3, Math.min(HEIGHT - this.h - 3, this.y));
+
+
+                const colStart = Math.floor(this.x / TILE);
+                const colEnd = Math.floor((this.x + this.w) / TILE);
+                const rowStart = Math.floor(this.y / TILE);
+                const rowEnd = Math.floor((this.y + this.h) / TILE);
+
+
+                for (let r = rowStart; r <= rowEnd; r++) {
+                    for (let c = colStart; c <= colEnd; c++) {
+                        if (map[r] && map[r][c] instanceof Block) {
+                            this.x -= this.dx * this.speed * dt;
+                            this.y -= this.dy * this.speed * dt;
+                            if (!this.isPlayer) this.aiTimer = 0;
+                            break;
+                        }
+                    }
+                }
+                
+                if (this.cooldown > 0) this.cooldown -= dt;
+
+
+                if (this.hp <= 0 && !this.destroyed) {
+                    this.destroyed = true;
+                    explode(this.x + this.w / 2, this.y + this.h / 2, this.team);
+                }
+            }
+
+
+            shoot() {
+                if (this.cooldown <= 0) {
+                    let tx = this.x + this.w / 2 + (this.lastDx * 100);
+                    let ty = this.y + this.h / 2 + (this.lastDy * 100);
+
+
+                    if (!this.isPlayer) {
+                        tx = playerTank.x + playerTank.w / 2;
+                        ty = playerTank.y + playerTank.h / 2;
+                    }
+
+
+                    bullets.push(new Bullet(this, tx, ty));
+                    this.cooldown = 0.4;
+                }
+            }
+
+
+            draw() {
+                const cx = this.x + this.w / 2;
+                const cy = this.y + this.h / 2;
+
+
+                ctx.fillStyle = this.team === 'FROST' ? '#00f0ff' : '#ff5f00';
+                ctx.fillRect(this.x, this.y, this.w, this.h);
+
+
+                ctx.fillStyle = '#333';
+                ctx.fillRect(this.x, this.y, 4, this.h);
+                ctx.fillRect(this.x + this.w - 4, this.y, 4, this.h);
+
+
+                ctx.fillStyle = '#666';
+                ctx.beginPath();
+                ctx.arc(cx, cy, TILE / 4, 0, Math.PI * 2);
+                ctx.fill();
+
+
+                ctx.strokeStyle = '#fff';
+                ctx.lineWidth = 4;
+                ctx.beginPath();
+                ctx.moveTo(cx, cy);
+                ctx.lineTo(cx + this.lastDx * (TILE / 2), cy + this.lastDy * (TILE / 2));
+                ctx.stroke();
+
+
+                if (this.hp < this.maxHp) {
+                    ctx.fillStyle = 'red';
+                    ctx.fillRect(this.x, this.y - 8, this.w, 4);
+                    ctx.fillStyle = 'lime';
+                    ctx.fillRect(this.x, this.y - 8, this.w * (this.hp / this.maxHp), 4);
+                }
+            }
+        }
+
+
+        class Particle {
+            constructor(x, y, color) {
+                this.x = x;
+                this.y = y;
+                this.angle = Math.random() * Math.PI * 2;
+                this.speed = Math.random() * 150 + 50;
+                this.color = color;
+                this.life = Math.random() * 0.5 + 0.2;
+                this.destroyed = false;
+            }
+
+
+            update(dt) {
+                this.x += Math.cos(this.angle) * this.speed * dt;
+                this.y += Math.sin(this.angle) * this.speed * dt;
+                this.life -= dt;
+                if (this.life <= 0) this.destroyed = true;
+            }
+
+
+            draw() {
+                ctx.fillStyle = this.color;
+                ctx.fillRect(this.x, this.y, 3, 3);
+            }
+        }
+
+
+        function buildMap() {
+            map = [];
+            for (let r = 0; r < ROWS; r++) {
+                map[r] = [];
+                for (let c = 0; c < COLS; c++) {
+                    map[r][c] = MAP_TEMPLATE[r][c] === '#' ? new Block(r, c) : '.';
+                }
+            }
+        }
+
+
+        function spawnTanks() {
+            tanks = [];
+            playerTank = new Tank('FROST', true, 1, ROWS / 2 - 1);
+            tanks.push(playerTank);
+
+
+            const numInferno = 4;
+            for (let i = 0; i < numInferno; i++) {
+                tanks.push(new Tank('INFERNO', false, COLS - 3 - i * 2, 2 + i * 4));
+            }
+        }
+
+
+        function updateInput() {
+            playerTank.dx = 0;
+            playerTank.dy = 0;
+
+
+            if (playerInput.up) playerTank.dy = -1;
+            if (playerInput.down) playerTank.dy = 1;
+            if (playerInput.left) playerTank.dx = -1;
+            if (playerInput.right) playerTank.dx = 1;
+
+
+            if (playerInput.fire) {
+                playerTank.shoot();
+            }
+        }
+
+
+        function updateAI(tank, dt) {
+            tank.aiTimer -= dt;
+            if (tank.aiTimer <= 0) {
+                tank.aiTimer = Math.random() * 1.5 + 0.5;
+                const dirs = [
+                    { dx: 0, dy: -1 }, { dx: 0, dy: 1 },
+                    { dx: -1, dy: 0 }, { dx: 1, dy: 0 },
+                    { dx: 0, dy: 0 }
+                ];
+                const d = dirs[Math.floor(Math.random() * dirs.length)];
+                tank.dx = d.dx;
+                tank.dy = d.dy;
+            }
+
+
+            if (Math.random() < 0.03) {
+                tank.shoot();
+            }
+        }
+
+
+        function createParticles(x, y, count, color) {
+            for (let i = 0; i < count; i++) particles.push(new Particle(x, y, color));
+        }
+
+
+        function explode(x, y, team) {
+            if (team === 'INFERNO') {
+                score.frost += 100;
+                frostPointsElement.innerText = score.frost;
+            } else {
+                score.inferno += 100;
+                infernoPointsElement.innerText = score.inferno;
+            }
+            createParticles(x, y, 30, team === 'FROST' ? '#00f0ff' : '#ff5f00');
+        }
+
+
+        function update(time) {
+            if (gameState !== 'playing') return;
+
+
+            deltaTime = (time - lastTime) / 1000;
+            lastTime = time;
+
+
+            updateInput();
+
+
+            tanks = tanks.filter(t => !t.destroyed);
+            for (const tank of tanks) {
+                tank.update(deltaTime);
+                if (!tank.isPlayer) updateAI(tank, deltaTime);
+            }
+
+
+            bullets = bullets.filter(b => !b.destroyed);
+            for (const bullet of bullets) bullet.update(deltaTime);
+
+
+            particles = particles.filter(p => !p.destroyed);
+            for (const particle of particles) particle.update(deltaTime);
+
+
+            for (let r = 0; r < ROWS; r++) {
+                for (let c = 0; c < COLS; c++) {
+                    if (map[r][c] instanceof Block && map[r][c].hp <= 0) map[r][c] = '.';
+                }
+            }
+
+
+            const infernoLeft = tanks.filter(t => t.team === 'INFERNO').length;
+            const frostLeft = tanks.filter(t => t.team === 'FROST').length;
+
+
+            if (infernoLeft === 0) gameOver('VITÓRIA!');
+            if (frostLeft === 0) gameOver('DERROTA!');
+        }
+
+
+        function draw() {
+            ctx.fillStyle = '#080808';
+            ctx.fillRect(0, 0, WIDTH, HEIGHT);
+
+
+            for (let r = 0; r < ROWS; r++) {
+                for (let c = 0; c < COLS; c++) {
+                    if (map[r][c] instanceof Block) map[r][c].draw();
+                }
+            }
+
+
+            for (const bullet of bullets) bullet.draw();
+            for (const tank of tanks) tank.draw();
+            for (const particle of particles) particle.draw();
+        }
+
+
+        function gameOver(msg) {
+            gameState = 'over';
+            messageElement.innerText = msg;
+            overlay.style.display = 'flex';
+        }
+
+
+        function reset() {
+            gameState = 'playing';
+            score = { frost: 0, inferno: 0 };
+            frostPointsElement.innerText = 0;
+            infernoPointsElement.innerText = 0;
+            overlay.style.display = 'none';
+            buildMap();
+            spawnTanks();
+            bullets = [];
+            particles = [];
+        }
+
+
+        // --- CONTROLES TECLADO ---
+        window.addEventListener('keydown', e => {
+            if (e.key === 'w' || e.key === 'ArrowUp') playerInput.up = true;
+            if (e.key === 's' || e.key === 'ArrowDown') playerInput.down = true;
+            if (e.key === 'a' || e.key === 'ArrowLeft') playerInput.left = true;
+            if (e.key === 'd' || e.key === 'ArrowRight') playerInput.right = true;
+            if (e.key === ' ') playerInput.fire = true;
+        });
+
+
+        window.addEventListener('keyup', e => {
+            if (e.key === 'w' || e.key === 'ArrowUp') playerInput.up = false;
+            if (e.key === 's' || e.key === 'ArrowDown') playerInput.down = false;
+            if (e.key === 'a' || e.key === 'ArrowLeft') playerInput.left = false;
+            if (e.key === 'd' || e.key === 'ArrowRight') playerInput.right = false;
+            if (e.key === ' ') playerInput.fire = false;
+        });
+
+
+        // --- CONTROLES DE TOQUE MOBILE CORRIGIDOS ---
+        const bindTouchControl = (id, property) => {
+            const el = document.getElementById(id);
+            const start = (e) => { e.preventDefault(); playerInput[property] = true; };
+            const stop = (e) => { e.preventDefault(); playerInput[property] = false; };
+
+
+            el.addEventListener('touchstart', start, { passive: false });
+            el.addEventListener('touchend', stop, { passive: false });
+            el.addEventListener('touchcancel', stop, { passive: false });
+        };
+
+
+        bindTouchControl('btn-up', 'up');
+        bindTouchControl('btn-down', 'down');
+        bindTouchControl('btn-left', 'left');
+        bindTouchControl('btn-right', 'right');
+        bindTouchControl('fire-button', 'fire');
+
+
+        resetButton.addEventListener('click', reset);
+
+
+        function loop(time) {
+            update(time);
+            draw();
+            requestAnimationFrame(loop);
+        }
+
+
+        reset();
+        requestAnimationFrame(loop);
+    </script>
+</body>
+</html>
